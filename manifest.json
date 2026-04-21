@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-getnotes",
+  "name": "GetNotes Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Pull notes from GetNotes (闪念笔记) into your vault.",
+  "author": "red0orange",
+  "isDesktopOnly": false
+}
