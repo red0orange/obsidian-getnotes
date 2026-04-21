@@ -65,7 +65,7 @@ API Key 的申请请参考 [GetNotes Open API 文档](https://getnotes.ai)。
 
 ## File format
 
-同步得到的文件名形如 `{title}__{id}.md`，文件内容：
+同步得到的文件名形如 `{YYYY-MM-DD} {title}__{id}.md`（日期取自笔记的 `created_at`，方便按日期排序），文件内容：
 
 ```markdown
 ---

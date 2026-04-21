@@ -6,16 +6,24 @@ export type RenderedNote = {
 };
 
 export function renderNote(note: Note, syncedAt: string): RenderedNote {
-	const filename = buildFilename(note.title, note.id);
+	const filename = buildFilename(note.created_at, note.title, note.id);
 	const body = buildBody(note, syncedAt);
 	return { filename, body };
 }
 
-export function buildFilename(title: string, id: string): string {
+export function buildFilename(createdAt: string, title: string, id: string): string {
 	const base = sanitizeTitle(title);
 	const safeId = String(id).replace(/[^\w.-]/g, "");
 	const trimmedBase = base.length > 0 ? base.slice(0, 80) : "untitled";
-	return `${trimmedBase}__${safeId}.md`;
+	const datePrefix = extractDatePrefix(createdAt);
+	const prefix = datePrefix ? `${datePrefix} ` : "";
+	return `${prefix}${trimmedBase}__${safeId}.md`;
+}
+
+function extractDatePrefix(iso: string): string {
+	if (!iso) return "";
+	const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+	return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
 }
 
 function sanitizeTitle(title: string): string {

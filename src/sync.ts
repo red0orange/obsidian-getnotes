@@ -96,21 +96,21 @@ async function applyNote(
 	result: SyncResult,
 ): Promise<void> {
 	const folder = plugin.settings.targetFolder;
-	const syncedAt = new Date().toISOString();
-	const rendered = renderNote(note, syncedAt);
-	const targetPath = normalizePath(`${folder}/${rendered.filename}`);
+	const now = new Date().toISOString();
+	const initialRender = renderNote(note, now);
+	const initialPath = normalizePath(`${folder}/${initialRender.filename}`);
 
 	let existingFile: TFile | null = null;
 	if (mode === "full") {
 		existingFile = existing.get(note.id) ?? null;
 	}
 	if (!existingFile) {
-		const abs = plugin.app.vault.getAbstractFileByPath(targetPath);
+		const abs = plugin.app.vault.getAbstractFileByPath(initialPath);
 		if (abs instanceof TFile) existingFile = abs;
 	}
 
 	if (!existingFile) {
-		await plugin.app.vault.create(targetPath, rendered.body);
+		await plugin.app.vault.create(initialPath, initialRender.body);
 		result.created++;
 		return;
 	}
@@ -127,29 +127,26 @@ async function applyNote(
 		return;
 	}
 
-	const remoteMs = note.updated_at ? Date.parse(note.updated_at) : NaN;
-	const localMs = fm.modified ? Date.parse(fm.modified) : NaN;
-	const remoteIsNewer =
-		Number.isFinite(remoteMs) && (!Number.isFinite(localMs) || remoteMs > localMs);
+	// Compare against a render that preserves the existing synced_at — that way
+	// identical content/name means truly no-op (don't bump mtime, don't re-write).
+	const stableSyncedAt = fm.synced_at || now;
+	const stableRender = renderNote(note, stableSyncedAt);
+	const stablePath = normalizePath(`${folder}/${stableRender.filename}`);
+	const contentUnchanged = stableRender.body === currentContent;
+	const pathUnchanged = existingFile.path === stablePath;
 
-	if (!remoteIsNewer) {
+	if (contentUnchanged && pathUnchanged) {
 		result.unchanged++;
 		return;
 	}
 
-	// Re-render with syncedAt preserved only if body would be identical; else bump it.
-	const freshlyRendered = renderNote(note, new Date().toISOString());
-	const desiredPath = normalizePath(`${folder}/${freshlyRendered.filename}`);
-
-	if (existingFile.path !== desiredPath) {
-		await plugin.app.fileManager.renameFile(existingFile, desiredPath);
+	if (!pathUnchanged) {
+		await plugin.app.fileManager.renameFile(existingFile, stablePath);
 	}
-	if (freshlyRendered.body !== currentContent) {
-		await plugin.app.vault.modify(existingFile, freshlyRendered.body);
-		result.updated++;
-	} else {
-		result.unchanged++;
+	if (!contentUnchanged) {
+		await plugin.app.vault.modify(existingFile, initialRender.body);
 	}
+	result.updated++;
 }
 
 async function ensureFolder(plugin: GetNotesPlugin, path: string): Promise<void> {
